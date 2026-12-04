@@ -262,6 +262,9 @@
       </div>
       <button type="button" id="worldDemo" class="secondary wide">架空の3Dサンプルでカメラ移動を試す</button>
       <p id="worldStatus" class="hint" role="status">実景を3D化するにはローカルGPUと、同じ地点を異なる角度から撮影した2〜12枚の画像が必要です。元のGPS位置と点群の厳密な整合は未検証です。</p>
+      <button type="button" id="worldCommands" class="secondary wide">現在の撮影地点から3D復元コマンドを作成</button>
+      <pre id="worldCommandsPreview" class="world-commands" hidden aria-label="実景写真の収集とローカル3D復元の実行コマンド"></pre>
+      <p class="hint">ローカルCUDA GPUが必要です。コマンドは手元で実行するもので、Webサーバーへ個人写真をアップロードしません。詳しいセットアップはGitHub READMEを参照してください。</p>
       <div id="worldControls" class="world-controls" hidden>
         <p class="hint">左ドラッグ：視線回転 ／ W・S：前後 ／ A・D：左右 ／ Q・E：上下。3Dの人物はカメラ移動後も同じ世界座標に残ります。</p>
         <div class="world-actions">
