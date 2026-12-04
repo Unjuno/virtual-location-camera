@@ -26,7 +26,7 @@ function createUI(fetchOverride = null) {
         maskBrushRadius: "22", maskBrushMode: "foreground", depthThreshold: "65",
         panoramaYaw: "0", panoramaPitch: "0", panoramaFov: "75",
         worldYaw:"0",worldPitch:"0",worldFov:"65",
-        worldActorX:"0",worldActorY:"-0.5",worldActorZ:"-3.5",worldActorHeight:"1.7"
+        worldActorX:"0",worldActorY:"-0.5",worldActorZ:"-3.5",worldActorHeight:"1.7",worldSplatSize:"0.12"
       })[id] ?? "",
       style: { setProperty(name, value) { this[name] = value; } },
       dataset: {},
@@ -459,6 +459,9 @@ test("3D reconstructed world demo has a free camera and a world-anchored foregro
   e.worldYaw.value="90";
   e.worldYaw.events.input();
   assert.equal(e.worldYawValue.textContent,"90°");
+  e.worldSplatSize.value="0.25";
+  e.worldSplatSize.events.input();
+  assert.equal(e.worldSplatSizeValue.textContent,"0.25");
   await e.shutter.events.click();
   assert.equal(e.__capture.downloads.length,1);
   assert.ok(e.__capture.drawCalls.some(args=>args[0]===e.worldCanvas));
