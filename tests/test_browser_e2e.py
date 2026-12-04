@@ -751,6 +751,42 @@ class BrowserPhotoE2ETest(unittest.TestCase):
                 "buffer":binary
             })
             page.wait_for_function("() => document.querySelector('#stage').dataset.mode==='world'")
+            # Bind source attribution and estimated GPS error to the exact PLY.
+            provenance={
+                "schemaVersion":1,
+                "type":"predicted-multiview-pointcloud",
+                "model":"facebook/map-anything-apache",
+                "modelLicense":"Apache-2.0",
+                "format":"binary_little_endian_ply_xyzrgb",
+                "points":len(points),
+                "pointCloudBytes":len(binary),
+                "pointCloudSha256":hashlib.sha256(binary).hexdigest(),
+                "sourceImages":["01.jpg","02.jpg"],
+                "cameraPoseVerified":False,
+                "geographicReference":{"lat":48.85987,"lon":2.29472,"registered":False},
+                "estimatedGpsAlignment":{
+                    "type":"estimated-planar-local-ENU-similarity",
+                    "anchorWGS84":{"lat":48.85987,"lon":2.29472},
+                    "scale":1.1,"cameraCount":2,
+                    "residualRmseMeters":0.74,
+                    "heightAligned":False,"surveyVerified":False
+                },
+                "sourcePhotoAttribution":[{
+                    "filename":"01.jpg","provider":"panoramax",
+                    "creator":"Original observer","license":"Etalab Open Licence 2.0",
+                    "licenseSpdx":"etalab-2.0",
+                    "viewerUrl":"https://api.panoramax.xyz/"
+                }]
+            }
+            page.locator("#worldManifestUpload").set_input_files({
+                "name":"observed-points.json","mimeType":"application/json",
+                "buffer":json.dumps(provenance).encode("utf8")
+            })
+            page.wait_for_function(
+                "() => document.querySelector('#worldManifestStatus').textContent.includes('SHA-256一致')",
+                timeout=12000
+            )
+            self.assertIn("0.74m",page.locator("#worldManifestStatus").inner_text())
             self.assertFalse(page.locator("#worldControls").is_hidden())
             self.assertFalse(page.locator("#shutter").is_disabled())
 
@@ -799,6 +835,13 @@ class BrowserPhotoE2ETest(unittest.TestCase):
                 self.assertFalse(scene["world"]["geographicRegistrationVerified"])
                 self.assertFalse(scene["world"]["novelContentGenerated"])
                 self.assertGreater(scene["world"]["pointCount"],1000)
+                signed=scene["world"]["verifiedProvenance"]
+                self.assertTrue(signed["matchingPointCloudSha256"])
+                self.assertEqual(signed["pointCloudSha256"],hashlib.sha256(binary).hexdigest())
+                self.assertAlmostEqual(
+                    signed["estimatedGpsAlignment"]["residualRmseMeters"],0.74
+                )
+                self.assertFalse(signed["independentlyVerified"])
                 self.assertGreater(scene["world"]["camera"]["x"],0)
                 self.assertLess(scene["world"]["camera"]["z"],0)
             page.locator("#worldClear").click()
