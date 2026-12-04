@@ -216,3 +216,9 @@ canvas.occlusion-layer[hidden]{display:none!important}
 .world-controls{margin:10px 0}
 .world-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0 14px}
 .world-actions button{font-size:11px;min-height:35px;padding:6px 3px}
+
+
+.world-commands{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow-y:auto;
+  margin:10px 0;padding:12px;border:1px solid #3e6577;border-radius:8px;
+  background:#0a1727;color:#c8e8f3;font:11px/1.65 ui-monospace,Consolas,monospace}
+.world-commands[hidden]{display:none!important}
