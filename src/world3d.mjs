@@ -18,7 +18,7 @@ const DEG=Math.PI/180;
 const VERTEX_POINTS=[
  "attribute vec3 a_position,a_color;",
  "uniform vec3 u_camera;",
- "uniform float u_yaw,u_pitch,u_aspect,u_tan_half_fov,u_viewheight;",
+ "uniform float u_yaw,u_pitch,u_aspect,u_tan_half_fov,u_viewheight,u_point_diameter;",
  "varying vec3 v_color;",
  "void main(){",
  " vec3 v=a_position-u_camera;",
@@ -29,7 +29,7 @@ const VERTEX_POINTS=[
  " if(depth<=0.05 || depth>=100.0){gl_Position=vec4(3.0,3.0,3.0,1.0);gl_PointSize=1.0;return;}",
  " float cz=-1.0010005*vz-0.10005;",
  " gl_Position=vec4(px/(u_aspect*u_tan_half_fov),py/u_tan_half_fov,cz,depth);",
- " gl_PointSize=clamp(12.0*u_viewheight/(900.0*depth),1.5,18.0);",
+ " gl_PointSize=clamp(u_point_diameter*u_viewheight/(2.0*u_tan_half_fov*depth),1.5,42.0);",
  " v_color=a_color;",
  "}"
 ].join("\n");
@@ -90,6 +90,10 @@ export function normalizedWorldActor(raw={}){
   z:clamp(finite(raw.z,-3.5),-12,-.5),
   height:clamp(finite(raw.height,1.7),.3,3)
  };
+}
+/** Estimated splat diameter, in model-relative 3D coordinate units. */
+export function normalizedSplatSize(raw=.12){
+  return Number.isFinite(raw) ? clamp(raw,.04,.50) : .12;
 }
 export function translateWorldCamera(camera,direction,amount=.35){
  const c=normalizedWorldCamera(camera);
@@ -235,7 +239,7 @@ export class WorldPointRenderer {
   if(gl.getError()!==gl.NO_ERROR)throw new Error("3D世界に人物画像を読み込めませんでした。");
   this.actorImage=image;
  }
- render(camera,actor,width,height){
+ render(camera,actor,width,height,splatSize=.12){
   if(!this.data)throw new Error("3D点群を先に読み込んでください。");
   if(!Number.isInteger(width)||!Number.isInteger(height)
     ||width<1||height<1||width>2500||height>2500)throw new RangeError("Invalid 3D viewport dimensions");
@@ -258,6 +262,8 @@ export class WorldPointRenderer {
   };
   gl.useProgram(this.worldProgram);shared(this.worldProgram);
   gl.uniform1f(gl.getUniformLocation(this.worldProgram,"u_viewheight"),height);
+  gl.uniform1f(gl.getUniformLocation(this.worldProgram,"u_point_diameter"),
+    normalizedSplatSize(splatSize));
   gl.bindBuffer(gl.ARRAY_BUFFER,this.posBuffer);
   const p=gl.getAttribLocation(this.worldProgram,"a_position");
   gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,0,0);
