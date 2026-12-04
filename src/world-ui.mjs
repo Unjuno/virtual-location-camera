@@ -7,7 +7,7 @@
 import {
   WorldPointRenderer,parseWorldPly,demoWorld,normalizedWorldCamera,
   normalizedWorldActor,translateWorldCamera,WORLD_FILE_LIMIT,
-  WORLD_CAMERA_DEFAULT,WORLD_ACTOR_DEFAULT
+  WORLD_CAMERA_DEFAULT,WORLD_ACTOR_DEFAULT,normalizedSplatSize
 } from "./world3d.mjs";
 import {verifyWorldManifest} from "./world-manifest.mjs";
 
@@ -22,6 +22,7 @@ export function createWorldController({
   let plyBuffer=null;
   let verifiedManifest=null;
   let importSequence=0;
+  let splatSize=normalizedSplatSize();
   let synthetic=false;
   let view=normalizedWorldCamera();
   let actor=normalizedWorldActor();
@@ -48,6 +49,8 @@ export function createWorldController({
       $(id).value=String(Math.round(value));
       $(id+"Value").textContent=Math.round(value)+suffix;
     }
+    $("worldSplatSize").value=splatSize.toFixed(2);
+    $("worldSplatSizeValue").textContent=splatSize.toFixed(2);
     const actorFields=[["worldActorX",actor.x],["worldActorY",actor.y],
       ["worldActorZ",actor.z],["worldActorHeight",actor.height]];
     for(const [id,value] of actorFields){
@@ -60,14 +63,14 @@ export function createWorldController({
     const canvas=$("worldCanvas");
     const r=ensure();
     r.setActor(actorImage);
-    r.render(view,actor,960,540);
+    r.render(view,actor,960,540,splatSize);
     canvas.hidden=false;
   }
   function exportTo(context,width,height){
     if(!active())throw Error("World camera is not active.");
     const r=ensure();
     r.setActor(actorImage);
-    r.render(view,actor,width,height);
+    r.render(view,actor,width,height,splatSize);
     context.drawImage($("worldCanvas"),0,0,width,height);
     // Restore a responsive preview without changing the world camera pose.
     renderPreview();
@@ -93,6 +96,7 @@ export function createWorldController({
       : "PLYに対応する復元JSONを読み込むと、出典と推定GPS誤差を確認できます。";
     view=normalizedWorldCamera();
     actor=normalizedWorldActor();
+    splatSize=normalizedSplatSize();
     syncInputs();
     $("worldMode").disabled=false;
     status((isDemo?"架空のサンプル（実在地点ではありません）":"複数写真から復元した3D点群")
@@ -150,6 +154,7 @@ export function createWorldController({
     importSequence++;
     $("worldManifestStatus").textContent="対応するPLYと同じ復元モデルのJSONを読み込んでください。";
     view=normalizedWorldCamera();actor=normalizedWorldActor();
+    splatSize=normalizedSplatSize();
     syncInputs();syncMode();
     status("点群を解除しました。3D復元には重複する実景写真とMapAnythingローカルGPUが必要です。");
     refreshCapture();
@@ -160,6 +165,7 @@ export function createWorldController({
     }
     view=normalizedWorldCamera(snapshot.camera);
     actor=normalizedWorldActor(snapshot.person);
+    splatSize=normalizedSplatSize(snapshot.pointSplatSize);
     syncInputs();
     if(active())renderPreview();
     return true;
@@ -175,7 +181,7 @@ export function createWorldController({
       origin:"first-input-camera",
       geographicRegistrationVerified:false,
       novelContentGenerated:false,
-      camera:{...view},person:{...actor},
+      camera:{...view},person:{...actor},pointSplatSize:splatSize,
       originalPhotoAttribution:credit(),
       verifiedProvenance:verifiedManifest
         ? {
@@ -259,6 +265,11 @@ export function createWorldController({
         syncInputs();renderPreview();
       });
     }
+    $("worldSplatSize").addEventListener("input",()=>{
+      if(!active())return;
+      splatSize=normalizedSplatSize(Number($("worldSplatSize").value));
+      syncInputs();renderPreview();
+    });
     const actorSliders={
       worldActorX:"x",worldActorY:"y",worldActorZ:"z",worldActorHeight:"height"
     };
