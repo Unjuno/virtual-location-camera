@@ -10,6 +10,7 @@ Checkpoint: facebook/map-anything-apache (Apache 2.0, not NC version).
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -178,6 +179,8 @@ def create_manifest(out:Path,images:list[Path],count:int,device:str,
         "estimatedGpsAlignment":alignment,
         "estimatedGpsAlignmentError":alignment_error,
         "sourcePhotoAttribution":photo_sources,
+        "pointCloudSha256":hashlib.sha256(out.read_bytes()).hexdigest(),
+        "pointCloudBytes":out.stat().st_size,
         "createdAt":datetime.now(timezone.utc).isoformat()
     }
     out.with_suffix(".json").write_text(
@@ -204,8 +207,17 @@ def main(argv=None)->int:
     reason=None
     sources=None
     if sources_file.exists():
+        if sources_file.stat().st_size > 100_000:
+            raise ValueError("Source provenance exceeds 100KB.")
         manifest=json.loads(sources_file.read_text("utf8"))
-        from world.georegister import align_from_predictions
+        try:
+            from world.georegister import align_from_predictions
+        except ModuleNotFoundError as error:
+            # python world/reconstruct_world.py sets sys.path[0] to world/
+            # rather than the repository root. Preserve module-mode and CLI.
+            if error.name != "world":
+                raise
+            from georegister import align_from_predictions
         try:
             alignment=align_from_predictions(predicted,photos,manifest)
         except (KeyError,TypeError,ValueError,ArithmeticError) as error:
