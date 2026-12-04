@@ -443,6 +443,9 @@ test("3D reconstructed world demo has a free camera and a world-anchored foregro
   const e=createUI();
   e.subjectImage.onload();
   assert.equal(e.worldMode.disabled,true);
+  e.worldCommands.events.click();
+  assert.match(e.worldCommandsPreview.textContent,/--lat 40\.758/);
+  assert.match(e.worldCommandsPreview.textContent,/--accept-image-rights/);
   e.worldDemo.events.click();
   assert.equal(e.stage.dataset.mode,"world");
   assert.equal(e.worldCanvas.hidden,false);
