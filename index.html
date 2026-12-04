@@ -285,6 +285,11 @@
           <input id="worldFov" type="range" min="35" max="105" step="1" value="65">
         </div>
         <div class="field slider-field">
+          <div class="field-top"><label for="worldSplatSize">点群の投影サイズ（欠けの見え方）</label><output id="worldSplatSizeValue">0.12</output></div>
+          <input id="worldSplatSize" type="range" min="0.04" max="0.5" step="0.01" value="0.12">
+          <p class="hint">点を画面上で大きく描画する設定です。存在しない道路や建物を生成するものではありません。</p>
+        </div>
+        <div class="field slider-field">
           <div class="field-top"><label for="worldActorX">3D人物の左右位置</label><output id="worldActorXValue">0.0</output></div>
           <input id="worldActorX" type="range" min="-6" max="6" step="0.1" value="0">
         </div>
