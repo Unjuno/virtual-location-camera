@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseWorldPly,demoWorld,normalizedWorldCamera,normalizedWorldActor,
-  translateWorldCamera,WORLD_MAX_POINTS
+  translateWorldCamera,normalizedSplatSize,WORLD_MAX_POINTS
 } from "../src/world3d.mjs";
 
 function fixture(points){
@@ -83,4 +83,13 @@ test("the demo is explicit synthetic data with sufficient 3D points",()=>{
  assert.equal(d.positions.length,d.colors.length);
  assert.equal(d.positions.length,d.count*3);
  assert.ok([...d.positions].every(Number.isFinite));
+});
+
+
+test("splat width is an explicit visual approximation, not new 3D geometry",()=>{
+ assert.equal(normalizedSplatSize(),0.12);
+ assert.equal(normalizedSplatSize(0.25),0.25);
+ assert.equal(normalizedSplatSize(2),0.5);
+ assert.equal(normalizedSplatSize(-1),0.04);
+ assert.equal(normalizedSplatSize(NaN),0.12);
 });
