@@ -55,6 +55,8 @@ jobs:
           test -f src/cutout.mjs
           test -f src/panorama.mjs
           test -f src/world3d.mjs
+          test -f src/world-manifest.mjs
+          test -f world/georegister.py
           test -f src/world-ui.mjs
           test -f world/reconstruct_world.py
           test -f world/collect_street_images.mjs
