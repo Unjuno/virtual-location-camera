@@ -136,6 +136,12 @@ function createUI(fetchOverride = null) {
   return elements;
 }
 
+test("all HTML id attributes are unique, including the world metadata uploader", () => {
+  assert.equal(new Set(ids).size,ids.length,"Duplicate DOM ids can prevent photo/PLY uploads");
+  assert.equal(ids.filter(id=>id==="worldManifestUpload").length,1);
+  assert.equal(ids.filter(id=>id==="worldManifestStatus").length,1);
+});
+
 test("DOM references used by app exist in HTML", () => {
   for (const [, id] of source.matchAll(/\$\("([^"]+)"\)/g)) {
     assert.ok(ids.includes(id), "Missing DOM id: " + id);
