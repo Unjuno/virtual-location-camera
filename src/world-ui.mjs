@@ -13,6 +13,7 @@ import {verifyWorldManifest} from "./world-manifest.mjs";
 
 export function createWorldController({
   dom, actorImage, switchMode, currentMode, notify, refreshCapture,
+  getLocation=()=>({lat:NaN,lon:NaN,bearing:0}),
   RendererClass=WorldPointRenderer
 }){
   const $=id=>dom.getElementById(id);
@@ -198,6 +199,36 @@ export function createWorldController({
     };
   }
   function init(){
+    $("worldCommands").addEventListener("click",()=>{
+      try{
+        const point=getLocation();
+        if(!Number.isFinite(point.lat)||!Number.isFinite(point.lon)
+          ||point.lat<-90||point.lat>90||point.lon<-180||point.lon>180){
+          throw new Error("地点の緯度経度を確認してください。");
+        }
+        const latitude=point.lat.toFixed(7);
+        const longitude=point.lon.toFixed(7);
+        const heading=Number.isFinite(point.bearing)?Math.round(point.bearing):0;
+        const folder="./data/scene-"+latitude.replace(/[-.]/g,"_")
+          +"_"+longitude.replace(/[-.]/g,"_");
+        const command=[
+          "# 写真の利用条件を確認したうえで、ローカル端末で実行",
+          "node world/collect_street_images.mjs"
+            +" --lat "+latitude+" --lon "+longitude
+            +" --heading "+heading+" --radius 150 --count 6"
+            +" --output "+folder+" --accept-image-rights",
+          "# CUDA対応GPUとMapAnything Apache 2.0版が必要",
+          "python world/reconstruct_world.py"
+            +" --images "+folder+" --output "+folder+".ply"
+            +" --lat "+latitude+" --lon "+longitude
+            +" --accept-image-rights",
+          "# 完了したら上のPLYと同名のJSONを読み込む"
+        ].join("\n");
+        $("worldCommandsPreview").hidden=false;
+        $("worldCommandsPreview").textContent=command;
+        notify("現在の位置を使った3D復元コマンドを作成しました。GPUで実行してください。");
+      }catch(error){notify(error.message,true);}
+    });
     $("worldUpload").addEventListener("change",loadPly);
     $("worldManifestUpload").addEventListener("change",async event=>{
       const file=event.target.files?.[0];
