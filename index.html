@@ -247,6 +247,11 @@
       </label>
       <input id="worldUpload" type="file" accept=".ply,application/octet-stream" hidden>
       <label class="upload-control" for="worldManifestUpload">
+        <span>3D復元の出典・GPS誤差データを読み込む</span><strong>.json ⇧</strong>
+      </label>
+      <input id="worldManifestUpload" type="file" accept=".json,application/json" hidden>
+      <p id="worldManifestStatus" class="hint" role="status">PLYと同名のJSONを読み込むと、SHA-256で3Dデータとの一致を確認できます。元画像の出典・推定GPS誤差を表示します。ライセンスや測量精度の第三者認証ではありません。</p>
+      <label class="upload-control" for="worldManifestUpload">
         <span>復元位置・出典のメタデータ（任意）</span><strong>.json ⇧</strong>
       </label>
       <input id="worldManifestUpload" type="file" accept=".json,application/json" hidden>
