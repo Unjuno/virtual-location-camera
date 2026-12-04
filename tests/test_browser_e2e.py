@@ -822,6 +822,21 @@ class BrowserPhotoE2ETest(unittest.TestCase):
             self.assertGreater(second["count"],50)
             self.assertLess(second["center"],first["center"]-3,
                 "Moving the CAMERA right must project a fixed actor left")
+            # Estimated point splats can hide a stationary person behind a
+            # closer observed wall. This tests actual WebGL depth semantics.
+            page.locator("#worldSplatSize").evaluate(
+                "(el) => {el.value='0.28';el.dispatchEvent(new Event('input',{bubbles:true}));}"
+            )
+            foreground=capture_red_centre()
+            page.locator("#worldActorZ").evaluate(
+                "(el) => {el.value='-7.0';el.dispatchEvent(new Event('input',{bubbles:true}));}"
+            )
+            behind_wall=capture_red_centre()
+            self.assertLess(behind_wall["count"],foreground["count"]*0.35,
+                "Actor behind the wall should be occluded by observed 3D depth")
+            page.locator("#worldActorZ").evaluate(
+                "(el) => {el.value='-3.5';el.dispatchEvent(new Event('input',{bubbles:true}));}"
+            )
             page.locator("#worldForward").click()
             self.assertIn("3Dカメラ",page.locator("#worldStatus").inner_text())
             with page.expect_download(timeout=15000) as saved:
@@ -842,6 +857,7 @@ class BrowserPhotoE2ETest(unittest.TestCase):
                     signed["estimatedGpsAlignment"]["residualRmseMeters"],0.74
                 )
                 self.assertFalse(signed["independentlyVerified"])
+                self.assertAlmostEqual(scene["world"]["pointSplatSize"],0.28)
                 self.assertGreater(scene["world"]["camera"]["x"],0)
                 self.assertLess(scene["world"]["camera"]["z"],0)
             page.locator("#worldClear").click()
