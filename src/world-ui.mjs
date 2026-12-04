@@ -9,6 +9,7 @@ import {
   normalizedWorldActor,translateWorldCamera,WORLD_FILE_LIMIT,
   WORLD_CAMERA_DEFAULT,WORLD_ACTOR_DEFAULT
 } from "./world3d.mjs";
+import {verifyWorldManifest} from "./world-manifest.mjs";
 
 export function createWorldController({
   dom, actorImage, switchMode, currentMode, notify, refreshCapture,
@@ -18,6 +19,9 @@ export function createWorldController({
   let renderer=null;
   let data=null;
   let fileLabel="";
+  let plyBuffer=null;
+  let verifiedManifest=null;
+  let importSequence=0;
   let synthetic=false;
   let view=normalizedWorldCamera();
   let actor=normalizedWorldActor();
@@ -29,8 +33,9 @@ export function createWorldController({
   const status=message=>$("worldStatus").textContent=message;
   const credit=()=>{
     const label=String($("worldCredit").value||"").trim().replace(/[\r\n]/g," ").slice(0,100);
+    const author=verifiedManifest?.sourcePhotoAttribution?.[0]?.creator;
     return synthetic?"SYNTHETIC DEMO · NOT A REAL LOCATION":
-      "Predicted point cloud · "+(label||"user-provided licensed photographs")
+      "Predicted point cloud · "+(label||author||"user-provided licensed photographs")
       +" · location alignment not verified";
   };
   function ensure(){
@@ -82,6 +87,10 @@ export function createWorldController({
     data=value;
     synthetic=isDemo;
     fileLabel=label;
+    verifiedManifest=null;
+    $("worldManifestStatus").textContent=isDemo
+      ? "架空の3Dデモには実世界の出典やGPS位置情報はありません。"
+      : "PLYに対応する復元JSONを読み込むと、出典と推定GPS誤差を確認できます。";
     view=normalizedWorldCamera();
     actor=normalizedWorldActor();
     syncInputs();
@@ -105,8 +114,10 @@ export function createWorldController({
     }
     try{
       status("3D点群を検査しています…");
-      const decoded=parseWorldPly(await file.arrayBuffer());
+      const bytes=await file.arrayBuffer();
+      const decoded=parseWorldPly(bytes);
       activateWorld(decoded,{isDemo:false,label:file.name});
+      plyBuffer=bytes;
     }catch(error){
       status("3D世界を読み込めません："+error.message);
       notify(error.message,true);
@@ -114,6 +125,7 @@ export function createWorldController({
   }
   function loadDemo(){
     try{
+      plyBuffer=null;
       activateWorld(demoWorld(),{isDemo:true,label:"synthetic city demo"});
     }catch(error){notify("架空の3Dサンプルの読み込み失敗："+error.message,true);}
   }
@@ -134,6 +146,9 @@ export function createWorldController({
     if(active())switchMode("map");
     renderer?.dispose();
     renderer=null;data=null;synthetic=false;fileLabel="";
+    plyBuffer=null;verifiedManifest=null;
+    importSequence++;
+    $("worldManifestStatus").textContent="対応するPLYと同じ復元モデルのJSONを読み込んでください。";
     view=normalizedWorldCamera();actor=normalizedWorldActor();
     syncInputs();syncMode();
     status("点群を解除しました。3D復元には重複する実景写真とMapAnythingローカルGPUが必要です。");
@@ -161,11 +176,69 @@ export function createWorldController({
       geographicRegistrationVerified:false,
       novelContentGenerated:false,
       camera:{...view},person:{...actor},
-      originalPhotoAttribution:credit()
+      originalPhotoAttribution:credit(),
+      verifiedProvenance:verifiedManifest
+        ? {
+          matchingPointCloudSha256:true,
+          pointCloudSha256:verifiedManifest.sha256,
+          sourceCount:verifiedManifest.sourceCount,
+          model:verifiedManifest.model,
+          photoAttributions:verifiedManifest.sourcePhotoAttribution,
+          geographicAnchor:verifiedManifest.geographicAnchor,
+          estimatedGpsAlignment:verifiedManifest.estimatedGpsAlignment,
+          independentlyVerified:false
+        }
+        : null
     };
   }
   function init(){
     $("worldUpload").addEventListener("change",loadPly);
+    $("worldManifestUpload").addEventListener("change",async event=>{
+      const file=event.target.files?.[0];
+      event.target.value="";
+      if(!file)return;
+      if(!data || !plyBuffer || synthetic){
+        notify("先にMapAnythingが生成したPLY点群を読み込んでください。",true);
+        return;
+      }
+      if(file.size<100 || file.size>100_000 || !/\.json$/i.test(file.name)){
+        notify("出典JSONは100KB以下の.jsonファイルにしてください。",true);
+        return;
+      }
+      const sequence=++importSequence;
+      const bytes=plyBuffer;
+      const expected=data.count;
+      try{
+        $("worldManifestStatus").textContent="元のPLYとSHA-256ハッシュを照合しています…";
+        const object=JSON.parse(await file.text());
+        const record=await verifyWorldManifest(object,bytes,expected);
+        if(importSequence!==sequence || plyBuffer!==bytes || data.count!==expected)return;
+        verifiedManifest=record;
+        const geo=record.estimatedGpsAlignment;
+        const gps=geo
+          ? "推定GPS RMSE "+geo.residualRmseMeters.toFixed(2)
+            +"m（"+geo.cameraCount+"地点、位置合わせ未測量）"
+          : record.geographicAnchor
+            ? "GPSは撮影者が付けた位置ラベル。3Dへの整合未検証"
+            : "GPS情報なし";
+        const attributions=record.sourcePhotoAttribution.length
+          ? " / 画像出典 "+record.sourcePhotoAttribution.length+"件"
+          : " / 詳細な撮影者情報なし";
+        $("worldManifestStatus").textContent="PLY SHA-256一致／モデル："+record.model
+          +"／画像"+record.sourceCount+"枚"+attributions+"／"+gps
+          +"。著作権と測量精度は第三者が認証したものではありません。";
+        if(!String($("worldCredit").value||"").trim()){
+          const author=record.sourcePhotoAttribution[0]?.creator;
+          if(author)$("worldCredit").value=author.slice(0,100);
+        }
+        if(active())renderPreview();
+      }catch(error){
+        if(importSequence!==sequence)return;
+        verifiedManifest=null;
+        $("worldManifestStatus").textContent="出典JSONを照合できません："+error.message;
+        notify("PLYと出典JSONの検証に失敗しました。",true);
+      }
+    });
     $("worldDemo").addEventListener("click",loadDemo);
     $("worldMode").addEventListener("click",()=>{if(ready())switchMode("world");});
     $("worldClear").addEventListener("click",clear);
