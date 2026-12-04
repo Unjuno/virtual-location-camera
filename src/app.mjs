@@ -1410,7 +1410,8 @@ const worldController = createWorldController({
   switchMode:setBackgroundMode,
   currentMode:()=>backgroundMode,
   notify:notice,
-  refreshCapture:updateCaptureAvailability
+  refreshCapture:updateCaptureAvailability,
+  getLocation:cameraInputs
 });
 
 const depthController = createDepthController({
